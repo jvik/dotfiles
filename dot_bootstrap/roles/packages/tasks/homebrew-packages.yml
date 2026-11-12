@@ -26,6 +26,8 @@
       - tree-sitter-cli
       - mise
       - topgrade
+      # Runs the shared Playwright MCP server (dev_tools role)
+      - node
     state: present
   environment:
     PATH: "/home/linuxbrew/.linuxbrew/bin:{{ ansible_env.PATH }}"

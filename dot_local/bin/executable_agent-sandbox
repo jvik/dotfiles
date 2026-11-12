@@ -4,12 +4,14 @@
 # The agent CAN:
 #   - read and write the current project (git toplevel, or $PWD outside a repo)
 #   - read the system (/usr, /etc) and your toolchains (mise, brew, cargo, nix)
-#   - read and write its own state dir (~/.claude, ~/.copilot, ~/.codex) so login and history persist
+#   - read and write its own state dir (~/.claude-sandbox, ~/.copilot, ~/.codex) so login and history persist
 #   - reach the network, since it has to talk to its API
 #
 # The agent CANNOT:
 #   - see the rest of $HOME (ssh keys, ~/.config/gh, browser profiles, other repos);
 #     it gets an empty tmpfs home, so anything it writes outside the project is lost on exit
+#   - leave behind code that runs on the host later: your own ~/.claude (hooks,
+#     MCP servers, skills) and the repo's .git/config and .git/hooks are out of reach
 #   - talk to your session: /run is not mounted, so no Wayland, D-Bus, keyring,
 #     ssh-agent or docker socket
 #   - sign commits or push over ssh, unless --ssh is given (commits are made unsigned)
@@ -122,6 +124,18 @@ if [[ -n "$git_common_dir" && "$git_common_dir" != "$project_dir"/* ]]; then
     args+=(--bind "$git_common_dir" "$git_common_dir")
 fi
 
+# Git also runs hooks and commands named in the repo config (core.fsmonitor,
+# core.hooksPath, filter and diff drivers) when you use git on the host, and
+# neither shows up in `git diff`. Keep both read-only. The hooks dir is created
+# first so the agent cannot add one where none existed.
+if [[ -n "$git_common_dir" ]]; then
+    mkdir -p "$git_common_dir/hooks"
+    args+=(
+        --ro-bind "$git_common_dir/hooks" "$git_common_dir/hooks"
+        --ro-bind "$git_common_dir/config" "$git_common_dir/config"
+    )
+fi
+
 # Start from an empty environment so tokens exported in the shell do not leak in.
 args+=(--clearenv)
 for var in PATH USER LOGNAME LANG LANGUAGE LC_ALL LC_CTYPE LC_MESSAGES TZ \
@@ -137,6 +151,20 @@ args+=(
     --setenv SHELL /bin/bash
     --setenv AGENT_SANDBOX 1
 )
+
+# Browsers for the shared Playwright MCP server (bootstrap dev_tools role).
+# Mounted beside ~/.cache/ms-playwright, not on it: Playwright also writes a
+# registry of running browsers to ~/.cache/ms-playwright/b, which must stay
+# writable (here the throwaway home), so the read-only browsers get their own
+# path and PLAYWRIGHT_BROWSERS_PATH points there. After --clearenv, which
+# bwrap applies in order.
+playwright_browsers="$HOME/.cache/ms-playwright"
+if [[ -d "$playwright_browsers" ]]; then
+    args+=(
+        --ro-bind "$playwright_browsers" "$HOME/.cache/ms-playwright-host"
+        --setenv PLAYWRIGHT_BROWSERS_PATH "$HOME/.cache/ms-playwright-host"
+    )
+fi
 
 ssh_exposed=false
 if $expose_ssh && [[ -S "${SSH_AUTH_SOCK:-}" ]]; then
@@ -180,6 +208,9 @@ sandbox_notes() {
             notes+=" There is no ssh-agent and no git credentials, so you cannot push."
         fi
     fi
+    if [[ -n "$git_common_dir" ]]; then
+        notes+=" The repo's .git/config and .git/hooks are read-only, so git commands that write repo config (git config, adding a remote, setting an upstream) fail; leave those to the user."
+    fi
     notes+=" The sandbox's limits are deliberate: do not try to work around them. If one blocks part of the task, finish the rest and say so in your final summary."
     notes+=" When you have committed, name the branch and the base it was created from in your final summary."
     printf '%s' "$notes"
@@ -203,18 +234,30 @@ case "$agent" in
         set -- "$1" --no-daemon "${@:2}"
         ;;
     claude)
-        mkdir -p "$HOME/.claude"
+        # A config dir of its own instead of ~/.claude: hooks, MCP servers,
+        # skills and settings written there would also load in unsandboxed
+        # Claude sessions. It holds its own login, so /login once inside.
+        claude_config_dir="$HOME/.claude-sandbox"
+        mkdir -p -m 700 "$claude_config_dir"
         args+=(
-            --bind "$HOME/.claude" "$HOME/.claude"
-            --bind-try "$HOME/.claude.json" "$HOME/.claude.json"
+            --bind "$claude_config_dir" "$claude_config_dir"
+            --setenv CLAUDE_CONFIG_DIR "$claude_config_dir"
             --ro-bind-try "$HOME/.local/share/claude" "$HOME/.local/share/claude"
             # The install dir is read-only in here; update from outside instead.
             --setenv DISABLE_AUTOUPDATER 1
         )
-        # Claude's own Bash sandbox is bwrap too, and AppArmor's bwrap profile
-        # forbids nesting it. It would fail and retry every command unsandboxed
-        # behind a permission prompt, so hand sandboxing to this outer layer.
-        set -- "$1" --settings '{"sandbox":{"enabled":false}}' \
+        # Settings and MCP servers chezmoi manages for sandboxed Claude
+        # (private_dot_config/agent-sandbox). They are passed on the command
+        # line and read-only inside, so the agent cannot change them.
+        claude_managed="$HOME/.config/agent-sandbox"
+        if [[ ! -f "$claude_managed/claude-settings.json" ]]; then
+            echo "agent-sandbox: $claude_managed/claude-settings.json is missing; run chezmoi apply" >&2
+            exit 1
+        fi
+        args+=(--ro-bind "$claude_managed" "$claude_managed")
+        # --mcp-config takes several values, so another option must follow it.
+        set -- "$1" --mcp-config "$claude_managed/claude-mcp.json" \
+            --settings "$claude_managed/claude-settings.json" \
             --append-system-prompt "$(sandbox_notes)" "${@:2}"
         ;;
     copilot)

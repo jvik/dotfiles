@@ -339,8 +339,25 @@ The fish abbreviations `asclaude`, `ascopilot`, and `ascodex` expand to
 sandbox those launches; invoking an agent directly still bypasses `agent-sandbox`.
 
 - **Read-write:** the git toplevel (or `$PWD`), the main `.git` of a linked worktree, and the
-  agent's own state (`~/.claude` + `~/.claude.json`, `~/.copilot`, `~/.codex` or `$CODEX_HOME`).
-- **Read-only:** `/usr`, `/etc`, `/opt`, `/nix`, linuxbrew, mise/cargo/go/bun toolchains, git config.
+  agent's own state (`~/.claude-sandbox`, `~/.copilot`, `~/.codex` or `$CODEX_HOME`).
+- **Read-only:** `/usr`, `/etc`, `/opt`, `/nix`, linuxbrew, mise/cargo/go/bun toolchains, git config,
+  and the repo's `.git/config` and `.git/hooks`. Git runs hooks and config-defined commands
+  (`core.fsmonitor`, filter drivers) on the host too, and neither shows in `git diff`, so the agent
+  must not be able to plant them. Git commands that write repo config (`git config`, `git remote
+  add`, setting an upstream) fail inside; run them outside.
+- **Claude's state is separate from yours:** sandboxed Claude uses `CLAUDE_CONFIG_DIR=~/.claude-sandbox`,
+  never `~/.claude` or `~/.claude.json`, because hooks, MCP servers and skills written there would
+  load in unsandboxed sessions. It has its own login (`/login` once inside), history and memory.
+  Copy things from `~/.claude` into it if you want them, never the other way.
+- **Claude's fixed config is managed by chezmoi** in `~/.config/agent-sandbox/`
+  (`private_dot_config/agent-sandbox/`), mounted read-only and passed as `--settings` and
+  `--mcp-config`. Command-line settings outrank user and project settings, so the agent cannot
+  change them, and deny rules there cannot be lifted. `claude-settings.json` is the shared
+  defaults (`.chezmoitemplates/claude-settings.json`) with sandbox-only settings from
+  `.chezmoitemplates/claude-sandbox-settings.json` on top; permission lists are combined, other
+  keys from the sandbox file win. Put sandbox-only settings there, and MCP servers in
+  `claude-mcp.json`. Settings Claude writes itself (theme picks, "always allow") still land in
+  `~/.claude-sandbox`.
 - **Hidden:** the rest of `$HOME` (an empty tmpfs, discarded on exit) and `/run` (no Wayland,
   D-Bus, keyring, ssh-agent or docker). The environment is cleared down to an allowlist.
 - Network is shared. Commits are made unsigned unless `--ssh` exposes ssh-agent; `--gh` passes
@@ -359,6 +376,15 @@ sandbox those launches; invoking an agent directly still bypasses `agent-sandbox
   so every command would otherwise fall back to an unsandboxed permission prompt.
 - Codex runs with `--no-daemon` so it cannot reuse a host-side shared daemon. This requires
   a Codex CLI version supporting that flag. `OPENAI_API_KEY` is passed through for Codex only.
+- Claude can drive a browser in every project through a user-scoped `playwright` MCP server,
+  which the `dev_tools` role installs (`@playwright/mcp` in the Homebrew prefix, Chromium in
+  `~/.cache/ms-playwright`) and registers. Sandboxed Claude gets the same server from
+  `~/.config/agent-sandbox/claude-mcp.json` instead. Inside the sandbox the browsers are mounted read-only
+  at `~/.cache/ms-playwright-host` with `PLAYWRIGHT_BROWSERS_PATH` pointing there, because
+  Playwright writes a registry of running browsers to `~/.cache/ms-playwright/b`, which has to
+  stay writable (it lands in the throwaway home). It runs `--headless` (no display inside) and
+  `--isolated` (the profile stays in memory). Network is shared, so it can reach dev servers on
+  `localhost`.
 
 VS Code's agent terminal sandbox (required by org policy) needs unprivileged user and network
 namespaces, which Ubuntu's AppArmor blocks by default; without them agent terminal commands refuse

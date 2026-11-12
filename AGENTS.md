@@ -43,6 +43,10 @@ The goal is safe, minimal, and idempotent changes.
   in `$HOME`.
 - Claude's global settings use `dot_claude/modify_settings.json` to merge defaults
   from `.chezmoitemplates/claude-settings.json` into `~/.claude/settings.json`.
+- Sandboxed Claude (`agent-sandbox`) reads its fixed settings and MCP servers from
+  `private_dot_config/agent-sandbox/`, passed with `--settings`/`--mcp-config`.
+  Sandbox-only settings go in `.chezmoitemplates/claude-sandbox-settings.json`;
+  never point it at `~/.claude`, which the sandbox must not be able to write.
   Existing local values win, including arrays; do not replace this with a fully
   managed settings file or use `chezmoi re-add` on it. Change shared defaults in
   the defaults file; they only fill missing keys on existing machines.

@@ -21,8 +21,9 @@
       matchStrings: [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+_version: \"(?<currentValue>[^\"]+)\"",
       ],
-      // Upstream tags are v-prefixed; the vars hold the bare version.
-      extractVersionTemplate: "^v(?<version>.+)$",
+      // Git tags are usually v-prefixed (npm versions are not); the vars hold the
+      // bare version.
+      extractVersionTemplate: "^v?(?<version>.+)$",
     },
   ],
 }

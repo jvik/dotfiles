@@ -1,3 +1,6 @@
 ---
 - name: Include uv tools installation
   ansible.builtin.import_tasks: uv-tools.yml
+
+- name: Include Playwright MCP and Chromium installation
+  ansible.builtin.import_tasks: playwright.yml
