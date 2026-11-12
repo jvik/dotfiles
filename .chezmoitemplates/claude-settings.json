@@ -32,6 +32,8 @@
       "Bash(ansible-playbook * --syntax-check)",
       "Bash(shellcheck*)",
       "Bash(shfmt -d*)",
+      "Bash(ruff check*)",
+      "Bash(ruff format --diff*)",
       "Bash(fish -n *)",
       "Bash(luacheck*)",
       "Bash(ls*)",

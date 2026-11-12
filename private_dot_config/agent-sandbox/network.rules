@@ -1,0 +1,54 @@
+# Hosts sandboxed agents reach without asking (agent-sandbox, filtered network).
+# Changes here apply to running sessions; see agent-sandbox-proxy --help.
+#
+# Answers from the desktop prompt are saved in ~/.local/state/agent-sandbox/network/
+# instead, so chezmoi never overwrites them. Move ones worth keeping here.
+#
+#   example.com        that host, on ports 80 and 443
+#   *.example.com      any subdomain of example.com, not example.com itself
+#   example.com:8443   that host on another port
+#   !example.com       deny without asking; deny rules win
+
+# Agents and their logins
+*.anthropic.com
+claude.ai
+*.claude.ai
+claude.com
+*.claude.com
+*.githubcopilot.com
+api.openai.com
+auth.openai.com
+chatgpt.com
+
+# Source and packages
+github.com
+api.github.com
+codeload.github.com
+*.githubusercontent.com
+ghcr.io
+registry.npmjs.org
+registry.yarnpkg.com
+pypi.org
+files.pythonhosted.org
+crates.io
+index.crates.io
+static.crates.io
+static.rust-lang.org
+proxy.golang.org
+sum.golang.org
+nodejs.org
+mise-versions.jdx.dev
+formulae.brew.sh
+
+# Documentation
+docs.rs
+doc.rust-lang.org
+go.dev
+pkg.go.dev
+docs.python.org
+*.readthedocs.io
+*.github.io
+developer.mozilla.org
+www.npmjs.com
+learn.microsoft.com
+man7.org

@@ -43,13 +43,18 @@ The goal is safe, minimal, and idempotent changes.
   in `$HOME`.
 - Claude's global settings use `dot_claude/modify_settings.json` to merge defaults
   from `.chezmoitemplates/claude-settings.json` into `~/.claude/settings.json`.
+  Existing local values win, including arrays; do not replace this with a fully
+  managed settings file or use `chezmoi re-add` on it. Change shared defaults in
+  the defaults file; they only fill missing keys on existing machines.
 - Sandboxed Claude (`agent-sandbox`) reads its fixed settings and MCP servers from
   `private_dot_config/agent-sandbox/`, passed with `--settings`/`--mcp-config`.
   Sandbox-only settings go in `.chezmoitemplates/claude-sandbox-settings.json`;
   never point it at `~/.claude`, which the sandbox must not be able to write.
-  Existing local values win, including arrays; do not replace this with a fully
-  managed settings file or use `chezmoi re-add` on it. Change shared defaults in
-  the defaults file; they only fill missing keys on existing machines.
+- The sandbox's network allowlist baseline is `private_dot_config/agent-sandbox/network.rules`,
+  read by `agent-sandbox-proxy`. Keep it to hosts most projects need; the rest are answered
+  from the desktop prompt and saved under `~/.local/state`, outside chezmoi.
+- Tools agents need inside `agent-sandbox` must live in a mounted location (`/usr`,
+  the Homebrew prefix, mise, uv's Pythons/tools); prefer Homebrew for new CLI tools.
 
 ### Personal agent skills (`dot_agents/skills/`)
 
@@ -156,7 +161,11 @@ uv run ansible-lint dot_bootstrap/setup.yml
 Lint tooling (`ansible-lint`, `yamllint`) is pinned via uv in `pyproject.toml`;
 run `uv sync` once to create `.venv`. Config lives in `.ansible-lint` and `.yamllint`.
 
-For shell changes, run appropriate local lint/tests when available.
+For shell changes, run `shellcheck` (and `shfmt -d`); for Python scripts, `ruff check`.
+
+Inside `agent-sandbox`, `$HOME` is an empty tmpfs, so `chezmoi diff` and
+`chezmoi apply --dry-run` cannot give meaningful results there; run the lint
+steps and leave the chezmoi checks to the user.
 
 ## What to include in PRs or handoff notes
 

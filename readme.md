@@ -340,7 +340,8 @@ sandbox those launches; invoking an agent directly still bypasses `agent-sandbox
 
 - **Read-write:** the git toplevel (or `$PWD`), the main `.git` of a linked worktree, and the
   agent's own state (`~/.claude-sandbox`, `~/.copilot`, `~/.codex` or `$CODEX_HOME`).
-- **Read-only:** `/usr`, `/etc`, `/opt`, `/nix`, linuxbrew, mise/cargo/go/bun toolchains, git config,
+- **Read-only:** `/usr`, `/etc`, `/opt`, `/nix`, linuxbrew, mise/cargo/go/bun toolchains, uv's
+  Pythons and tools (project venvs link into them), `~/.ansible/collections`, git config,
   and the repo's `.git/config` and `.git/hooks`. Git runs hooks and config-defined commands
   (`core.fsmonitor`, filter drivers) on the host too, and neither shows in `git diff`, so the agent
   must not be able to plant them. Git commands that write repo config (`git config`, `git remote
@@ -360,7 +361,8 @@ sandbox those launches; invoking an agent directly still bypasses `agent-sandbox
   `~/.claude-sandbox`.
 - **Hidden:** the rest of `$HOME` (an empty tmpfs, discarded on exit) and `/run` (no Wayland,
   D-Bus, keyring, ssh-agent or docker). The environment is cleared down to an allowlist.
-- Network is shared. Commits are made unsigned unless `--ssh` exposes ssh-agent; `--gh` passes
+- **Network is filtered** (see [below](#agent-sandbox-network)); `--net open` shares the host's
+  network instead. Commits are made unsigned unless `--ssh` exposes ssh-agent; `--gh` passes
   `gh auth token` as `GH_TOKEN`. Copilot gets `COPILOT_GITHUB_TOKEN` from `gh auth token` since
   its keyring login is unreachable. `--ro`/`--rw <path>` add extra binds.
 - Claude gets these limits through `--append-system-prompt` (unsigned commits, no push without
@@ -383,8 +385,59 @@ sandbox those launches; invoking an agent directly still bypasses `agent-sandbox
   at `~/.cache/ms-playwright-host` with `PLAYWRIGHT_BROWSERS_PATH` pointing there, because
   Playwright writes a registry of running browsers to `~/.cache/ms-playwright/b`, which has to
   stay writable (it lands in the throwaway home). It runs `--headless` (no display inside) and
-  `--isolated` (the profile stays in memory). Network is shared, so it can reach dev servers on
-  `localhost`.
+  `--isolated` (the profile stays in memory). It reaches dev servers started inside the sandbox
+  directly, servers on the host's `localhost` with `--host-port`, and the internet through the
+  proxy (`PLAYWRIGHT_MCP_PROXY_SERVER`).
+
+#### Agent sandbox network
+
+By default the sandbox has a network namespace of its own with nothing but loopback, so the
+agent cannot reach the host's `localhost`, the LAN, or the internet directly. The only way out is
+`agent-sandbox-proxy` (`dot_local/bin/executable_agent-sandbox-proxy`), which `agent-sandbox`
+starts on the host for each session and stops afterwards. Inside, `HTTPS_PROXY` and friends point
+at it (plus `NODE_USE_ENV_PROXY=1` for Node's fetch); DNS does not work, and does not need to.
+
+A connection goes through when a rule allows its host. Rules come from:
+
+| File | Written by |
+|---|---|
+| `~/.config/agent-sandbox/network.rules` | chezmoi (`private_dot_config/agent-sandbox/network.rules`): agent APIs, package registries, common docs sites |
+| `~/.local/state/agent-sandbox/network/global.rules` | the prompt, scope "All projects" |
+| `~/.local/state/agent-sandbox/network/projects/<path>.rules` | the prompt, "Always allow" or scope "This project"; keyed by the main repo, so worktrees share it |
+| (memory) | `--allow <rule>`, "Allow for session" |
+
+`example.com` allows that host on ports 80 and 443, `*.example.com` its subdomains, `host:8443`
+another port, and `!example.com` denies without asking; deny wins. Files are re-read when they
+change, so edits apply to running sessions without a restart.
+
+For a host no rule covers, the proxy shows a notification (swaync, critical so it stays) and
+holds the request for 30 s:
+
+- **Allow for session** / **Always allow** (this project) / **Deny** (this session).
+- **Modify…** opens a fuzzel menu: allow once (only the waiting requests), the exact host or a
+  wildcard on a parent domain (never on `co.uk`-style suffixes), the same as deny rules, or a
+  typed rule; then the scope (session, project, all projects). Use it for a host you are unsure
+  about: exact host, or just once.
+- No answer: the request fails with 403 and the host is refused quietly for 60 s; the
+  notification stays and still applies when answered. At most three questions are open at once.
+
+**Unattended runs:** `agent-sandbox --unattended claude …` asks nothing. Hosts that are not
+allowed are refused at once, and the agent is told to carry on without them and name them in its
+summary. Hosts refused without a decision (unattended, or not answered in a normal session) are
+kept per project in `~/.local/state/agent-sandbox/network/refused/`. When the session ends, one
+notification lists them: **Allow all** (this project), **Review…** (the Modify menu for each), or
+**Dismiss**. Closing it keeps them for later: `agent-sandbox-proxy refused` lists them, and
+`agent-sandbox-proxy review --project <dir>` shows the notification again.
+
+Hosts that resolve to loopback or link-local addresses are refused even when allowed, so a rule
+cannot become a way into services on the machine; `--host-port <port>` is the way to reach
+one (a database in Docker, a dev server you run). The agent is told how the network works
+through `--append-system-prompt`. Every decision is logged to
+`~/.local/state/agent-sandbox/network/proxy.log`.
+
+Not covered: anything the agent sends to an allowed host. The allowlist narrows where data can
+go, it does not inspect it. A dev server the agent starts inside the sandbox is not reachable
+from the host's browser; use `--net open` for that session.
 
 VS Code's agent terminal sandbox (required by org policy) needs unprivileged user and network
 namespaces, which Ubuntu's AppArmor blocks by default; without them agent terminal commands refuse
