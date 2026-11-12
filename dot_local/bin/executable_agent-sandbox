@@ -138,7 +138,9 @@ args+=(
     --setenv AGENT_SANDBOX 1
 )
 
+ssh_exposed=false
 if $expose_ssh && [[ -S "${SSH_AUTH_SOCK:-}" ]]; then
+    ssh_exposed=true
     args+=(
         --ro-bind "$SSH_AUTH_SOCK" "$SSH_AUTH_SOCK"
         --setenv SSH_AUTH_SOCK "$SSH_AUTH_SOCK"
@@ -165,6 +167,23 @@ if $expose_gh; then
         --setenv GH_TOKEN "$token"
     )
 fi
+
+# Tell the agent which limits are intended. Otherwise it treats an unsigned
+# commit or a failed push as an error and stops to complain or works around it.
+sandbox_notes() {
+    local notes="You are running inside agent-sandbox, a bubblewrap sandbox the user set up on purpose."
+    if ! $ssh_exposed; then
+        notes+=" Commits are unsigned by design; the user signs them after review, so do not try to sign them."
+        if $expose_gh; then
+            notes+=" There is no ssh-agent, so git can push to GitHub over HTTPS (through GH_TOKEN) but not to ssh remotes."
+        else
+            notes+=" There is no ssh-agent and no git credentials, so you cannot push."
+        fi
+    fi
+    notes+=" The sandbox's limits are deliberate: do not try to work around them. If one blocks part of the task, finish the rest and say so in your final summary."
+    notes+=" When you have committed, name the branch and the base it was created from in your final summary."
+    printf '%s' "$notes"
+}
 
 # Per-agent state. Directories are created up front because a bind onto a
 # missing path would silently land in the throwaway tmpfs home instead.
@@ -195,7 +214,8 @@ case "$agent" in
         # Claude's own Bash sandbox is bwrap too, and AppArmor's bwrap profile
         # forbids nesting it. It would fail and retry every command unsandboxed
         # behind a permission prompt, so hand sandboxing to this outer layer.
-        set -- "$1" --settings '{"sandbox":{"enabled":false}}' "${@:2}"
+        set -- "$1" --settings '{"sandbox":{"enabled":false}}' \
+            --append-system-prompt "$(sandbox_notes)" "${@:2}"
         ;;
     copilot)
         mkdir -p "$HOME/.copilot"

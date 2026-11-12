@@ -346,6 +346,13 @@ sandbox those launches; invoking an agent directly still bypasses `agent-sandbox
 - Network is shared. Commits are made unsigned unless `--ssh` exposes ssh-agent; `--gh` passes
   `gh auth token` as `GH_TOKEN`. Copilot gets `COPILOT_GITHUB_TOKEN` from `gh auth token` since
   its keyring login is unreachable. `--ro`/`--rw <path>` add extra binds.
+- Claude gets these limits through `--append-system-prompt` (unsigned commits, no push without
+  `--ssh` or `--gh`), so it reports them instead of stopping or working around them, and
+  names the branch and its base when it has committed. Copilot and Codex have no matching
+  flag and get no such note.
+- After review, sign the agent's commits outside the sandbox with `sign-branch [base]`
+  (fish function; base defaults to `origin/HEAD`, else `main`). It lists the commits since the
+  fork point, asks for confirmation, and re-signs only those, so the branch keeps its base.
 - Refuses to run with `$HOME` as the project. Claude's auto-updater is disabled inside; update
   from outside.
 - Claude's own Bash sandbox is turned off inside: it is also bwrap, and AppArmor forbids nesting,
