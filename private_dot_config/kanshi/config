@@ -10,18 +10,26 @@
 # needs geometry that differs from its family default.
 
 profile desktop-laptop {
-    # 120Hz, not the panel's top 144Hz: at the top modes the DRM config has no
-    # room left for eDP-1 (same cause as the CNC5260DTR comment below).
+    # 75Hz here, raised to 144Hz by the exec once the link is known to carry it.
+    # Through the dock the link sometimes comes up too slow for 144Hz or even
+    # 120Hz (black screen), and kanshi abandons a profile whose mode is missing,
+    # so the profile must ask for a mode the slow link carries.
+    # 144Hz was once avoided because eDP-1 could not be re-enabled next to it
+    # after a DPMS off (see CNC5260DTR); that did not reproduce with this
+    # monitor in a power off/on test on 2026-11-19.
     # adaptive_sync is a per-output directive, not an `exec swaymsg` -- kanshi
     # folds it into the profile's single atomic commit. As an exec it was a
     # second, unordered DRM commit that also enabled VRR on eDP-1.
-    output "LG Electronics 38GN950 203NTAB86520" enable mode 3840x1600@120Hz position 1920,0 adaptive_sync on
+    output "LG Electronics 38GN950 203NTAB86520" enable mode 3840x1600@74.977Hz position 1920,0 adaptive_sync on
     output eDP-1 enable mode 1920x1200@60.002Hz position 0,0
+    exec ~/.config/sway/scripts/full-rate-if-link-allows.sh "LG Electronics 38GN950 203NTAB86520" 3840x1600@144
 }
 
 profile desktop {
-    # Lid-closed at home: kanshi only sees the one head.
-    output "LG Electronics 38GN950 203NTAB86520" enable mode 3840x1600@120Hz position 1920,0 adaptive_sync on
+    # Lid-closed at home: kanshi only sees the one head. 75Hz raised to 144Hz,
+    # as in desktop-laptop.
+    output "LG Electronics 38GN950 203NTAB86520" enable mode 3840x1600@74.977Hz position 1920,0 adaptive_sync on
+    exec ~/.config/sway/scripts/full-rate-if-link-allows.sh "LG Electronics 38GN950 203NTAB86520" 3840x1600@144
 }
 
 profile laptop {
