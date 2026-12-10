@@ -1,10 +1,8 @@
 # herdr — terminal workspace manager for coding agents.
 # Full reference: `herdr --default-config`. Apply edits: `herdr server reload-config`.
 #
-# Agents run through agent-sandbox (bubblewrap). The sandbox clears HERDR_* and
-# hides ~/.config/herdr, so an agent cannot reach the herdr socket and drive
-# other, unsandboxed panes. Herdr still detects claude/copilot through bwrap,
-# because they are the pane's foreground process.
+# Agents run through cplt (cplt-claude for Claude), which blocks unix sockets,
+# so an agent cannot reach the herdr socket and drive other, unsandboxed panes.
 
 onboarding = false
 
@@ -28,17 +26,17 @@ next_workspace = "prefix+shift+j"
 previous_workspace = "prefix+shift+k"
 
 # Sandboxed agents in a new pane in the current project; the pane closes when
-# the agent exits. agent-sandbox refuses to start with $HOME as the project, so
-# on failure the pane waits for Enter instead of vanishing with the error.
+# the agent exits. On failure the pane waits for Enter instead of vanishing
+# with the error.
 [[keys.command]]
 key = "prefix+a"
 type = "pane"
-command = '''sh -c 'agent-sandbox claude || { printf "\nPress Enter to close"; read x; }' '''
+command = '''sh -c 'cplt-claude || { printf "\nPress Enter to close"; read x; }' '''
 
 [[keys.command]]
 key = "prefix+shift+a"
 type = "pane"
-command = '''sh -c 'agent-sandbox copilot || { printf "\nPress Enter to close"; read x; }' '''
+command = '''sh -c 'cplt --agent copilot || { printf "\nPress Enter to close"; read x; }' '''
 
 # New worktree as its own workspace with a sandboxed Claude; asks for the branch.
 # Runs in a normal pane, which has the herdr socket the sandbox hides from agents.
@@ -65,7 +63,6 @@ status_indicators = "symbols"
 delivery = "system"
 
 [session]
-# Restore would relaunch agents as `claude --resume <id>` directly, bypassing
-# agent-sandbox. The integration hooks could not reach the socket from inside
-# the sandbox anyway, so leave both restore and `herdr integration install` off.
+# Restore and `herdr integration install` would relaunch agents directly (e.g.
+# `claude --resume <id>`), bypassing cplt, so leave both off.
 resume_agents_on_restore = false

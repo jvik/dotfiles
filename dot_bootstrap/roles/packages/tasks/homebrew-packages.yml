@@ -28,8 +28,7 @@
       - topgrade
       # Runs the shared Playwright MCP server (dev_tools role)
       - node
-      # Linters from Homebrew rather than the distro, so they are the same
-      # everywhere and reachable inside agent-sandbox, which mounts the prefix
+      # Linters from Homebrew rather than the distro, so they are the same everywhere
       - shellcheck
       - shfmt
       - ruff

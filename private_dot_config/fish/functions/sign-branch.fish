@@ -1,4 +1,4 @@
-# Agents in agent-sandbox commit unsigned, since the sandbox has no ssh-agent.
+# Agents in cplt commit unsigned, since the sandbox blocks the ssh-agent socket.
 # After review, re-sign the branch here, where Bitwarden's ssh-agent is reachable.
 # Only commits since the fork point are rewritten, so the branch keeps its base
 # and this never turns into a real rebase with conflicts.

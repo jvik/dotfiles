@@ -1,1 +1,3 @@
 .ansible/.lock
+# Playwright MCP session logs and page snapshots
+.playwright-mcp/

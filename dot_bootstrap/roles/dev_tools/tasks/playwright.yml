@@ -1,9 +1,6 @@
 ---
 # A shared Playwright MCP server and Chromium, so agents can check web apps in any
-# project without per-project setup. agent-sandbox exposes both read-only: the
-# Homebrew prefix in place, and ~/.cache/ms-playwright through
-# PLAYWRIGHT_BROWSERS_PATH at a separate path, since Playwright writes to its
-# usual location at runtime.
+# project without per-project setup.
 - name: Install Playwright MCP server
   become: false
   vars:
@@ -44,9 +41,9 @@
   failed_when: false
   when: dev_tools_claude_binary.stat.exists
 
-# Headless because agent-sandbox has no display. Isolated keeps the browser
-# profile in memory, so no cookies or logins carry over between sessions or
-# from host runs into sandboxed ones.
+# Headless so it runs without a display. Isolated keeps the browser profile in
+# memory, so no cookies or logins carry over between sessions or from host
+# runs into sandboxed ones.
 - name: Register Playwright MCP with Claude for all projects
   become: false
   ansible.builtin.command:

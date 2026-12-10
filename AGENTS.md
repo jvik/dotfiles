@@ -46,15 +46,9 @@ The goal is safe, minimal, and idempotent changes.
   Existing local values win, including arrays; do not replace this with a fully
   managed settings file or use `chezmoi re-add` on it. Change shared defaults in
   the defaults file; they only fill missing keys on existing machines.
-- Sandboxed Claude (`agent-sandbox`) reads its fixed settings and MCP servers from
-  `private_dot_config/agent-sandbox/`, passed with `--settings`/`--mcp-config`.
-  Sandbox-only settings go in `.chezmoitemplates/claude-sandbox-settings.json`;
-  never point it at `~/.claude`, which the sandbox must not be able to write.
-- The sandbox's network allowlist baseline is `private_dot_config/agent-sandbox/network.rules`,
-  read by `agent-sandbox-proxy`. Keep it to hosts most projects need; the rest are answered
-  from the desktop prompt and saved under `~/.local/state`, outside chezmoi.
-- Tools agents need inside `agent-sandbox` must live in a mounted location (`/usr`,
-  the Homebrew prefix, mise, uv's Pythons/tools); prefer Homebrew for new CLI tools.
+- Coding agents run inside cplt. `cplt-claude` (`dot_local/bin/executable_cplt-claude`)
+  launches Claude with its own Bash sandbox off, since bubblewrap cannot nest inside cplt.
+  Launchers (herdr bindings, `new-worktree`) should go through it or `cplt --agent copilot`.
 
 ### Personal agent skills (`dot_agents/skills/`)
 
@@ -163,7 +157,7 @@ run `uv sync` once to create `.venv`. Config lives in `.ansible-lint` and `.yaml
 
 For shell changes, run `shellcheck` (and `shfmt -d`); for Python scripts, `ruff check`.
 
-Inside `agent-sandbox`, `$HOME` is an empty tmpfs, so `chezmoi diff` and
+Inside cplt, most of `$HOME` is unreadable, so `chezmoi diff` and
 `chezmoi apply --dry-run` cannot give meaningful results there; run the lint
 steps and leave the chezmoi checks to the user.
 

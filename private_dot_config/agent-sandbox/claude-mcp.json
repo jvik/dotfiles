@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "playwright": {
-      "command": "/home/linuxbrew/.linuxbrew/bin/playwright-mcp",
-      "args": ["--headless", "--isolated", "--browser", "chromium"]
-    }
-  }
-}

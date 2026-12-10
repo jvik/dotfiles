@@ -1,1 +1,5 @@
 .bootstrap/roles/dev_tools/tasks/jlink-install.yml
+# agent-sandbox, replaced by cplt
+.local/bin/agent-sandbox
+.local/bin/agent-sandbox-proxy
+.config/agent-sandbox
