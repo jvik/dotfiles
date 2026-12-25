@@ -368,7 +368,8 @@ so its `unshare` does not shadow `/usr/bin/unshare` on PATH.
 
 [herdr](https://herdr.dev) (`private_dot_config/herdr/config.toml`) is the agent multiplexer,
 installed by the packages role via Homebrew. Prefix is `ctrl+a` as in tmux; `prefix+a` /
-`prefix+shift+a` open sandboxed Claude / Copilot in a new pane, `prefix+alt+g` opens lazygit.
+`prefix+shift+a` open sandboxed Claude / Copilot in a new pane, `prefix+alt+g` opens lazygit,
+and `prefix+t` opens [tuicr](https://tuicr.dev) to review the current changes.
 Start it with `hr` instead of `herdr`: herdr keeps a background server, so plain `herdr`
 only reattaches to old workspaces (often `~`, which cplt would then give the agent as its project);
 `hr` first adds a workspace for the current directory. cplt blocks unix sockets, so an agent

@@ -52,6 +52,14 @@ command = "lazygit"
 width = "90%"
 height = "90%"
 
+# Review the agent's changes; comments export as Markdown to paste back to it.
+[[keys.command]]
+key = "prefix+t"
+type = "popup"
+command = '''sh -c 'tuicr || { printf "\nPress Enter to close"; read x; }' '''
+width = "90%"
+height = "90%"
+
 [ui]
 # Ask for workspace names; the generated ones are hard to tell apart in the sidebar.
 prompt_new_workspace_name = true

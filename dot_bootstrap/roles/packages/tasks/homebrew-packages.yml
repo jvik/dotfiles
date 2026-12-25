@@ -23,6 +23,7 @@
       - sesh
       - lazygit
       - herdr
+      - tuicr
       - ranger
       - ipython
       # Required for the latest LazyVim
