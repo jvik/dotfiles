@@ -155,7 +155,8 @@ uv run ansible-lint dot_bootstrap/setup.yml
 ```
 
 `just validate` runs all of the above; `just --list` shows the other recipes
-(`apply <source-path>`, `role <name>`, ...).
+(`apply <source-path>`, `role <name>`, ...). The chezmoi recipes use the checkout they
+run from, except `untry`.
 
 Lint tooling (`ansible-lint`, `yamllint`) is pinned via uv in `pyproject.toml`;
 run `uv sync` once to create `.venv`. Config lives in `.ansible-lint` and `.yamllint`.
@@ -165,6 +166,29 @@ For shell changes, run `shellcheck` (and `shfmt -d`); for Python scripts, `ruff 
 Inside cplt, most of `$HOME` is unreadable, so `chezmoi diff` and
 `chezmoi apply --dry-run` cannot give meaningful results there; run the lint
 steps and leave the chezmoi checks to the user.
+
+### Testing a worktree on the live machine
+
+`$HOME` is a single shared test slot: deploy one branch at a time, with the main
+checkout (`~/.local/share/chezmoi`) as the rollback. Agents in cplt edit and lint; the
+user deploys from a normal pane, in the worktree:
+
+```fish
+just diff
+just try private_dot_config/waybar      # scoped apply from this worktree
+systemctl --user restart waybar         # scoped applies skip the run_onchange scripts
+just untry private_dot_config/waybar    # re-apply the path from the main checkout
+```
+
+- Plain `chezmoi` always reads the main checkout. Use the `just` recipes, or pass
+  `--source`, to test a worktree.
+- Never run a bare apply from a worktree: it can trigger the bootstrap, and it points
+  the nvim lockfile symlinks at a directory that will be deleted.
+- `just untry` does not remove files that exist only on the branch; delete those by hand.
+- For Ansible roles, run `just try dot_bootstrap`, then `just role <name> --check --diff`
+  before `just role <name>`. `just untry dot_bootstrap` restores the playbook, not the
+  system changes it made.
+- Test fresh installs and LUKS/TPM, udev or logind changes in a disposable VM.
 
 ## What to include in PRs or handoff notes
 
