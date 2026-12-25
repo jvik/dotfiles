@@ -116,7 +116,15 @@ config.inactive_pane_hsb = {
 	brightness = 0.5,
 }
 
-config.alternate_buffer_wheel_scroll_speed = 30
+-- Newer WezTerm renamed alternate_buffer_wheel_scroll_speed (and warns on the old
+-- name), while older builds reject the new name outright. config_builder errors
+-- on unknown fields, so try the new name and fall back to the old one.
+local ALT_SCREEN_SCROLL_LINES = 30
+if not pcall(function()
+	config.mouse_scroll_alternate_buffer_emulation = ALT_SCREEN_SCROLL_LINES
+end) then
+	config.alternate_buffer_wheel_scroll_speed = ALT_SCREEN_SCROLL_LINES
+end
 config.use_dead_keys = false
 
 -- keys --

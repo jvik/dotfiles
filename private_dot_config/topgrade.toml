@@ -3,9 +3,9 @@
 assume_yes = true
 # Tidy up caches after upgrading (brew cleanup, apt autoremove, npm cache clean, ...).
 cleanup = true
-# topgrade is installed & upgraded via Homebrew (homebrew-packages.yml) — don't
-# also let it try to replace its own binary.
-no_self_update = true
+# No self-update setting: topgrade is installed & upgraded via Homebrew
+# (homebrew-packages.yml), and an unknown key makes topgrade reject the whole
+# file and silently fall back to running every step it detects.
 # Only touch the package managers actually in use here (Fedora/dnf via
 # `system`, linuxbrew, flatpak, mise). Without this, topgrade probes and
 # tries to update every tool it can detect on the system.

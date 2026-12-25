@@ -299,8 +299,8 @@ Invoke it with `$git-worktrees`, or let Codex select it for a matching request.
 
 Edit skills in this repository and apply a scoped target, for example
 `chezmoi apply ~/.agents/skills/git-worktrees`. The directory is non-exact so separately
-installed skills can coexist. With `agent-sandbox`, expose it using
-`--ro ~/.agents/skills`; other agents may also need configuration for skill discovery.
+installed skills can coexist. Under cplt, expose it with `--allow-read ~/.agents/skills`;
+other agents may also need configuration for skill discovery.
 
 ### Claude Code settings
 
@@ -328,37 +328,32 @@ it is not a global companion to `~/.claude/settings.json`.
 the machine's crash-reporter ID. When the password store is already correct, it
 also preserves the original JSONC formatting and comments.
 
-### Agent sandbox
+### Agent sandbox (cplt)
 
-`agent-sandbox` (`dot_local/bin/executable_agent-sandbox`) runs a coding agent inside
-[bubblewrap](https://github.com/containers/bubblewrap), so `--dangerously-skip-permissions` /
-`--allow-all-tools` can only damage the current project:
+Coding agents run inside [cplt](https://github.com/navikt/cplt) (installed through mise), which
+confines them to the project with Landlock and seccomp. `cplt-claude`
+(`dot_local/bin/executable_cplt-claude`) starts Claude through cplt with Claude's own Bash sandbox
+turned off: that sandbox is bubblewrap, which cannot create its namespaces inside cplt, so every
+command would otherwise fail. Extra arguments go to Claude.
 
 ```fish
-agent-sandbox claude --dangerously-skip-permissions
-agent-sandbox copilot --allow-all-tools
-agent-sandbox codex
+cplt-claude
+cplt --agent copilot
 ```
 
-The fish abbreviations `asclaude`, `ascopilot`, and `ascodex` expand to
-`agent-sandbox claude`, `agent-sandbox copilot`, and `agent-sandbox codex`.
-`asc` and `asco` remain shorter alternatives for Claude and Copilot. These shortcuts
-sandbox those launches; invoking an agent directly still bypasses `agent-sandbox`.
+The fish abbreviations `cpc` and `asco` expand to these two; `cop` starts Copilot in plan mode.
+Invoking an agent directly still bypasses cplt.
 
-- **Read-write:** the git toplevel (or `$PWD`), the main `.git` of a linked worktree, and the
-  agent's own state (`~/.claude` + `~/.claude.json`, `~/.copilot`, `~/.codex` or `$CODEX_HOME`).
-- **Read-only:** `/usr`, `/etc`, `/opt`, `/nix`, linuxbrew, mise/cargo/go/bun toolchains, git config.
-- **Hidden:** the rest of `$HOME` (an empty tmpfs, discarded on exit) and `/run` (no Wayland,
-  D-Bus, keyring, ssh-agent or docker). The environment is cleared down to an allowlist.
-- Network is shared. Commits are made unsigned unless `--ssh` exposes ssh-agent; `--gh` passes
-  `gh auth token` as `GH_TOKEN`. Copilot gets `COPILOT_GITHUB_TOKEN` from `gh auth token` since
-  its keyring login is unreachable. `--ro`/`--rw <path>` add extra binds.
-- Refuses to run with `$HOME` as the project. Claude's auto-updater is disabled inside; update
-  from outside.
-- Claude's own Bash sandbox is turned off inside: it is also bwrap, and AppArmor forbids nesting,
-  so every command would otherwise fall back to an unsandboxed permission prompt.
-- Codex runs with `--no-daemon` so it cannot reuse a host-side shared daemon. This requires
-  a Codex CLI version supporting that flag. `OPENAI_API_KEY` is passed through for Codex only.
+cplt blocks the ssh-agent socket, so agents commit unsigned. After review, sign their commits
+outside the sandbox with `sign-branch [base]` (fish function; base defaults to `origin/HEAD`,
+else `main`). It lists the commits since the fork point, asks for confirmation, and re-signs only
+those, so the branch keeps its base.
+
+Claude can drive a browser in every project through a user-scoped `playwright` MCP server,
+which the `dev_tools` role installs (`@playwright/mcp` in the Homebrew prefix, Chromium in
+`~/.cache/ms-playwright`) and registers, running `--headless` and `--isolated`.
+
+### VS Code agent terminal sandbox
 
 VS Code's agent terminal sandbox (required by org policy) needs unprivileged user and network
 namespaces, which Ubuntu's AppArmor blocks by default; without them agent terminal commands refuse
@@ -374,15 +369,15 @@ so its `unshare` does not shadow `/usr/bin/unshare` on PATH.
 [herdr](https://herdr.dev) (`private_dot_config/herdr/config.toml`) is the agent multiplexer. Prefix
 is `ctrl+a` as in tmux; `prefix+a` / `prefix+shift+a` open sandboxed Claude / Copilot in a new
 pane, `prefix+alt+g` opens lazygit. Start it with `hr` instead of `herdr`: herdr keeps a background
-server, so plain `herdr` only reattaches to old workspaces (often `~`, where the sandbox refuses to
-run); `hr` first adds a workspace for the current directory. herdr detects agents through `agent-sandbox` without hints,
-and the sandbox hides its socket so an agent cannot drive other panes. Session restore is off and
-`herdr integration install` should not be run: both would relaunch agents outside the sandbox.
+server, so plain `herdr` only reattaches to old workspaces (often `~`, which cplt would then give
+the agent as its project); `hr` first adds a workspace for the current directory. cplt blocks
+unix sockets, so an agent cannot reach herdr's socket and drive other panes. Session restore is off
+and `herdr integration install` should not be run: both would relaunch agents outside cplt.
 
 `new-worktree <branch>` (`prefix+w` inside herdr) creates a git worktree as its own workspace
 (`herdr worktree create`, new branches based on a fetched `origin/main`, or `--from <ref>`) and runs
-`agent-sandbox claude` in it (`--agent copilot` for Copilot). It must run from a normal herdr pane,
-not from inside the sandbox, which hides the herdr socket and cannot write outside the project.
+`cplt-claude` in it (`--agent copilot` for Copilot through cplt). It must run from a normal herdr
+pane, not from inside cplt, which blocks the herdr socket and cannot write outside the project.
 
 ### Thunderbolt dock reset
 

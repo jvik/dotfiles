@@ -44,12 +44,9 @@ abbr -a kcns 'kubectl config set-context --current --namespace'
 # Tmux
 abbr -a tmuxa 'tmux attach || tmux new-session'
 
-# Coding agents in bubblewrap (see agent-sandbox)
-abbr -a asclaude 'agent-sandbox claude'
-abbr -a ascopilot 'agent-sandbox copilot'
-abbr -a ascodex 'agent-sandbox codex'
-abbr -a asc 'agent-sandbox claude'
-abbr -a asco 'agent-sandbox copilot'
+# Coding agents in cplt
+abbr -a cpc cplt-claude
+abbr -a asco 'cplt --agent copilot'
 
 # I3/Sway config
 abbr -a i3config 'nvim ~/.config/i3/config'

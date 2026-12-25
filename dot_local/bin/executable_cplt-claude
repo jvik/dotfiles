@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# cplt-claude — run Claude Code inside cplt, with Claude's own Bash sandbox off.
+#
+#   cplt-claude [claude args...]
+#
+# Claude's Bash sandbox is bubblewrap, which cannot create its namespaces inside
+# cplt's sandbox, so every command would fail and fall back to an unsandboxed
+# permission prompt. cplt already confines the whole session, so one sandbox is
+# enough. Settings given on the command line outrank user and project settings.
+
+set -euo pipefail
+
+exec cplt --agent claude -- --settings '{"sandbox":{"enabled":false}}' "$@"

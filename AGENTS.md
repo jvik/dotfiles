@@ -46,6 +46,9 @@ The goal is safe, minimal, and idempotent changes.
   Existing local values win, including arrays; do not replace this with a fully
   managed settings file or use `chezmoi re-add` on it. Change shared defaults in
   the defaults file; they only fill missing keys on existing machines.
+- Coding agents run inside cplt. `cplt-claude` (`dot_local/bin/executable_cplt-claude`)
+  launches Claude with its own Bash sandbox off, since bubblewrap cannot nest inside cplt.
+  Launchers (herdr bindings, `new-worktree`) should go through it or `cplt --agent copilot`.
 - Firefox rewrites `~/.config/mozilla/firefox/profiles.ini` at runtime, so its source is
   a modify template (`modify_profiles.ini`) that only enforces "`main` is the default
   profile and every `[Install<hash>]` section opens it", passing everything else
@@ -157,7 +160,11 @@ uv run ansible-lint dot_bootstrap/setup.yml
 Lint tooling (`ansible-lint`, `yamllint`) is pinned via uv in `pyproject.toml`;
 run `uv sync` once to create `.venv`. Config lives in `.ansible-lint` and `.yamllint`.
 
-For shell changes, run appropriate local lint/tests when available.
+For shell changes, run `shellcheck` (and `shfmt -d`); for Python scripts, `ruff check`.
+
+Inside cplt, most of `$HOME` is unreadable, so `chezmoi diff` and
+`chezmoi apply --dry-run` cannot give meaningful results there; run the lint
+steps and leave the chezmoi checks to the user.
 
 ## What to include in PRs or handoff notes
 

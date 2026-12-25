@@ -4,12 +4,12 @@
 #
 #   new-worktree [--from REF] [--agent claude|copilot] <branch>
 #
-# Run it from a herdr pane (or any shell inside herdr), NOT from inside
-# agent-sandbox: the sandbox hides the herdr socket and cannot write outside
-# the project, so an agent cannot create sibling worktrees itself.
+# Run it from a herdr pane (or any shell inside herdr), NOT from inside cplt:
+# the sandbox blocks the herdr socket and cannot write outside the project, so
+# an agent cannot create sibling worktrees itself.
 #
-# herdr creates the worktree and workspace; the agent is started through
-# agent-sandbox rather than `herdr agent start`, which would run it unsandboxed.
+# herdr creates the worktree and workspace; the agent is started through cplt
+# rather than `herdr agent start`, which would run it unsandboxed.
 
 set -euo pipefail
 
@@ -29,6 +29,12 @@ done
 
 branch="${1:?usage: new-worktree [--from REF] [--agent claude|copilot] <branch>}"
 
+case "$agent" in
+    claude) agent_cmd="cplt-claude" ;;
+    copilot) agent_cmd="cplt --agent copilot" ;;
+    *) echo "new-worktree: --agent must be claude or copilot" >&2; exit 2 ;;
+esac
+
 if [[ "${HERDR_ENV:-}" != 1 ]]; then
     echo "new-worktree: run this inside herdr (HERDR_ENV is not set)" >&2
     exit 1
@@ -47,5 +53,5 @@ if [[ -z "$pane" ]]; then
     exit 0
 fi
 
-herdr pane run "$pane" "agent-sandbox $agent" >/dev/null
+herdr pane run "$pane" "$agent_cmd" >/dev/null
 echo "new-worktree: opened \"${branch##*/}\" with sandboxed $agent"
