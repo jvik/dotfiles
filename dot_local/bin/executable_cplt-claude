@@ -10,4 +10,9 @@
 
 set -euo pipefail
 
-exec cplt --agent claude -- --settings '{"sandbox":{"enabled":false}}' "$@"
+# herdr sees cplt in the pane, not the Claude process behind it, so name the agent
+# for its status detection. cplt re-executes itself with a cleaned environment, so
+# without --pass-env the variable is gone before herdr can read it.
+export HERDR_AGENT=claude
+
+exec cplt --agent claude --pass-env HERDR_AGENT -- --settings '{"sandbox":{"enabled":false}}' "$@"

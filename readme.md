@@ -375,6 +375,8 @@ only reattaches to old workspaces (often `~`, which cplt would then give the age
 `hr` first adds a workspace for the current directory. cplt blocks unix sockets, so an agent
 cannot reach herdr's socket and drive other panes. Session restore is off and
 `herdr integration install` should not be run: both would relaunch agents outside cplt.
+`cplt-claude` sets `HERDR_AGENT=claude` so herdr can recognise the agent behind cplt, and passes
+`--pass-env HERDR_AGENT` because cplt otherwise strips it.
 
 `new-worktree <branch>` (`prefix+w` inside herdr) creates a git worktree as its own workspace
 (`herdr worktree create`, new branches based on a fetched `origin/main`, or `--from <ref>`) and runs
