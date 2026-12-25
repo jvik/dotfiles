@@ -6,6 +6,7 @@
       - "NetworkManager-libnm" # gi.repository.NM bindings, required by networkmanager_dmenu
       - "python3-gobject"
       - "nm-connection-editor" # GUI fallback launched from networkmanager_dmenu
+      - network-manager-applet # tray menu, started by nm-applet.service
       - SwayNotificationCenter
       - util-linux # provides cal on Fedora
       - libreoffice

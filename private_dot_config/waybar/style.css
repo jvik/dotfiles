@@ -12,17 +12,13 @@
 @define-color bg-memory #9b59b6;
 @define-color bg-disk #964B00;
 @define-color bg-muted #90b1b1;
-@define-color bg-network #1e5f8c;
-@define-color bg-network-disconnected #555555;
 @define-color bg-weather #4a90a4;
-@define-color bg-bluetooth #0082c8;
-@define-color bg-bluetooth-disconnected #555555;
 @define-color bg-audio #f1c40f;
 @define-color bg-wireplumber #fff0f5;
 @define-color bg-media #66cc99;
 @define-color bg-media-vlc #ffa000;
 @define-color bg-temperature #f0932b;
-@define-color bg-tray #2980b9;
+@define-color bg-tray #1e5f8c;
 @define-color bg-idle-inhibitor #5f8aa6;
 @define-color bg-idle-inhibitor-active #f39c12;
 @define-color bg-language #00b093;
@@ -36,6 +32,15 @@
 @define-color text-audio-muted #2a5c45;
 @define-color text-language #740864;
 @define-color text-notification #ebdbb2;
+
+/* Tray menus: Gruvbox Dark, matching swaync's palette-dark.css.
+   style-light.css overrides these. */
+@define-color menu-bg #282828;
+@define-color menu-bg-hover #3c3836;
+@define-color menu-text #ebdbb2;
+@define-color menu-text-disabled #928374;
+@define-color menu-accent #fabd2f;
+@define-color menu-separator #504945;
 
 /* ============================================================================
  * Global Styles
@@ -128,13 +133,6 @@ button:hover {
 #custom-update,
 #backlight,
 #network,
-#custom-network-wlan,
-#custom-network-wlan-detail,
-#custom-network-lan,
-#custom-network-lan-detail,
-#custom-network-usb,
-#custom-network-usb-detail,
-#bluetooth,
 #pulseaudio,
 #wireplumber,
 #custom-media,
@@ -224,77 +222,8 @@ label:focus {
     background-color: @bg-muted;
 }
 
-/* Network modules use paired leader/detail widgets inside Waybar drawer groups. */
-#custom-network-wlan,
-#custom-network-lan,
-#custom-network-usb,
-#custom-network-wlan-detail,
-#custom-network-lan-detail,
-#custom-network-usb-detail {
-    background-color: @bg-network;
-}
-
-#custom-network-wlan,
-#custom-network-lan,
-#custom-network-usb {
-    padding: 0 10px;
-    min-width: 1.4em;
-}
-
-#custom-network-wlan-detail,
-#custom-network-lan-detail,
-#custom-network-usb-detail {
-    padding: 0 0 0 10px;
-}
-
-#custom-network-wlan.network-detail,
-#custom-network-lan.network-detail,
-#custom-network-usb.network-detail,
-#custom-network-wlan-detail.network-detail,
-#custom-network-lan-detail.network-detail,
-#custom-network-usb-detail.network-detail {
-    transition: background-color 0.25s ease, color 0.25s ease;
-}
-
-#custom-network-wlan.disconnected,
-#custom-network-lan.disconnected,
-#custom-network-usb.disconnected {
-    background-color: @bg-network-disconnected;
-}
-
-#custom-network-wlan.disconnected {
-    padding: 0 14px 0 10px;
-}
-
-#custom-network-wlan-detail.disconnected {
-    padding: 0;
-}
-
-#custom-network-lan-detail.disconnected,
-#custom-network-usb-detail.disconnected {
-    background-color: transparent;
-    padding: 0;
-}
-
-#custom-network-lan.disconnected,
-#custom-network-usb.disconnected {
-    padding: 0 10px;
-}
-
 #custom-weather {
     background-color: @bg-weather;
-}
-
-#bluetooth {
-    background-color: @bg-bluetooth;
-}
-
-#bluetooth.disconnected {
-    background-color: @bg-bluetooth-disconnected;
-}
-
-#bluetooth.connected {
-    background-color: @bg-bluetooth;
 }
 
 /* ============================================================================
@@ -393,6 +322,35 @@ label:focus {
 #tray>.needs-attention {
     -gtk-icon-effect: highlight;
     background-color: @bg-critical;
+}
+
+/* waybar draws the menus itself, so this covers every tray app (nm-applet,
+   solaar, ...), submenus included. */
+#tray menu {
+    background-color: @menu-bg;
+    color: @menu-text;
+    border: 2px solid @menu-accent;
+    border-radius: 5px;
+    padding: 4px;
+}
+
+#tray menu menuitem {
+    padding: 6px 10px;
+    border-radius: 3px;
+}
+
+#tray menu menuitem:hover {
+    background-color: @menu-bg-hover;
+    color: @menu-accent;
+}
+
+#tray menu menuitem:disabled {
+    color: @menu-text-disabled;
+}
+
+#tray menu separator {
+    background-color: @menu-separator;
+    margin: 4px 0;
 }
 
 #idle_inhibitor {

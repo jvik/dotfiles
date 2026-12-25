@@ -20,11 +20,6 @@
         "pulseaudio#speaker",
         "pulseaudio#mic",
         "custom/bt-profile",
-        "bluetooth",
-        // Connectivity
-        "group/network-wlan",
-        "group/network-lan",
-        "group/network-usb",
         // System status
         "cpu",
         "memory",
@@ -179,95 +174,6 @@
             "",
             ""
         ]
-    },
-    // Connectivity
-    "bluetooth": {
-        "on-click": "exec blueman-manager &",
-        "format": "{status} ",
-        "format-connected": "{status} ",
-        "format-connected-battery": "🔋{device_battery_percentage}% ",
-        "tooltip-format": "{controller_alias}\n{controller_address}",
-        "tooltip-format-connected": "{device_enumerate}",
-        "tooltip-format-enumerate-connected": "{device_alias}\n{device_address}",
-        "tooltip-format-enumerate-connected-battery": "{device_alias}\n{device_address}\nBattery: {device_battery_percentage}%"
-    },
-    // Waybar JSON does not support shared fragments, so these network blocks stay
-    // intentionally parallel and are kept adjacent to make the repetition easier to scan.
-    "group/network-wlan": {
-        "orientation": "inherit",
-        "modules": [
-            "custom/network-wlan",
-            "custom/network-wlan-detail"
-        ],
-        "drawer": {
-            "transition-duration": 250,
-            "transition-left-to-right": false,
-            "children-class": "network-detail"
-        }
-    },
-    "custom/network-wlan": {
-        "exec": "$HOME/.config/waybar/scripts/network-status.sh wlan",
-        // System python: brew's python3 shadows it on PATH and lacks the gi/NM bindings.
-        "on-click": "/usr/bin/python3 $HOME/.local/bin/networkmanager_dmenu",
-        "return-type": "json",
-        "interval": 2,
-        "format": "{}"
-    },
-    "custom/network-wlan-detail": {
-        "exec": "$HOME/.config/waybar/scripts/network-status.sh wlan detail",
-        "return-type": "json",
-        "interval": 2,
-        "format": "{}"
-    },
-    "group/network-lan": {
-        "orientation": "inherit",
-        "modules": [
-            "custom/network-lan",
-            "custom/network-lan-detail"
-        ],
-        "drawer": {
-            "transition-duration": 250,
-            "transition-left-to-right": false,
-            "children-class": "network-detail"
-        }
-    },
-    "custom/network-lan": {
-        "exec": "$HOME/.config/waybar/scripts/network-status.sh lan",
-        "on-click": "$HOME/.config/waybar/scripts/network-menu.sh lan",
-        "return-type": "json",
-        "interval": 2,
-        "format": "{}"
-    },
-    "custom/network-lan-detail": {
-        "exec": "$HOME/.config/waybar/scripts/network-status.sh lan detail",
-        "return-type": "json",
-        "interval": 2,
-        "format": "{}"
-    },
-    "group/network-usb": {
-        "orientation": "inherit",
-        "modules": [
-            "custom/network-usb",
-            "custom/network-usb-detail"
-        ],
-        "drawer": {
-            "transition-duration": 250,
-            "transition-left-to-right": false,
-            "children-class": "network-detail"
-        }
-    },
-    "custom/network-usb": {
-        "exec": "$HOME/.config/waybar/scripts/network-status.sh usb",
-        "on-click": "$HOME/.config/waybar/scripts/network-menu.sh usb",
-        "return-type": "json",
-        "interval": 2,
-        "format": "{}"
-    },
-    "custom/network-usb-detail": {
-        "exec": "$HOME/.config/waybar/scripts/network-status.sh usb detail",
-        "return-type": "json",
-        "interval": 2,
-        "format": "{}"
     },
     // Audio and media
     "pulseaudio#speaker": {

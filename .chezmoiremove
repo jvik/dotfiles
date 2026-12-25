@@ -3,3 +3,10 @@
 .local/bin/agent-sandbox
 .local/bin/agent-sandbox-proxy
 .config/agent-sandbox
+# waybar network modules, replaced by nm-applet in the tray
+.config/waybar/scripts/network-menu.sh
+.config/waybar/scripts/network-status.sh
+# nmrs-gui, tried and dropped
+.local/bin/nmrs-gui
+.config/nmrs
+.bootstrap/roles/extras/tasks/nmrs-gui.yml

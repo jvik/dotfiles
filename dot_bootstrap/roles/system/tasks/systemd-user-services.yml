@@ -35,6 +35,34 @@
   become: false
   become_user: "{{ ansible_user_id }}"
 
+# daemon_reload: the unit comes from this repo, so systemd may not have seen it yet.
+- name: Enable nm-applet systemd user service
+  ansible.builtin.systemd:
+    name: nm-applet.service
+    enabled: true
+    daemon_reload: true
+    scope: user
+  become: false
+  become_user: "{{ ansible_user_id }}"
+
+# daemon_reload: the ~/.config override of the packaged unit is ignored until reloaded.
+- name: Enable blueman-applet systemd user service
+  ansible.builtin.systemd:
+    name: blueman-applet.service
+    enabled: true
+    daemon_reload: true
+    scope: user
+  become: false
+  become_user: "{{ ansible_user_id }}"
+
+# The tray icon already shows a successful connection; disconnects still notify.
+- name: Silence nm-applet's connected notifications
+  ansible.builtin.command:
+    cmd: gsettings set org.gnome.nm-applet disable-connected-notifications true
+  changed_when: false
+  become: false
+  become_user: "{{ ansible_user_id }}"
+
 # 10-sway-session.conf starts the target with `exec`, which sway only runs at startup,
 # not on reload. Without this, a sway that predates the file loses its bar on the next
 # reload (the bar block is gone) and nothing starts waybar until the next login.

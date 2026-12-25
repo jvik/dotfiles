@@ -4,6 +4,7 @@
     name:
       - power-profiles-daemon # For power profiles daemon
       - sway-notification-center
+      - network-manager-gnome # nm-applet tray menu, started by nm-applet.service
       - ncal
       - imagemagick # generates the wallpapers in scripts/generate-wallpapers.sh
       - slirp4netns # network for VS Code's bwrap agent terminal sandbox

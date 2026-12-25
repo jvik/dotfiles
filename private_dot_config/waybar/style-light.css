@@ -5,3 +5,11 @@
 @define-color bg-border rgba(57, 65, 80, 0.95);
 @define-color bg-module #4f5c6e;
 @define-color text-primary #f7f9fc;
+
+/* Tray menus: Gruvbox Light, matching swaync's palette-light.css. */
+@define-color menu-bg #fbf1c7;
+@define-color menu-bg-hover #ebdbb2;
+@define-color menu-text #3c3836;
+@define-color menu-text-disabled #7c6f64;
+@define-color menu-accent #b57614;
+@define-color menu-separator #d5c4a1;
