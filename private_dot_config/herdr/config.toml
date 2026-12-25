@@ -56,7 +56,7 @@ height = "90%"
 [[keys.command]]
 key = "prefix+t"
 type = "popup"
-command = '''sh -c 'tuicr || { printf "\nPress Enter to close"; read x; }' '''
+command = '''sh -c 'herdr-in-pane-dir tuicr --working-tree || { printf "\nPress Enter to close"; read x; }' '''
 width = "90%"
 height = "90%"
 

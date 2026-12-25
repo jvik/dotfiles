@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# herdr-in-pane-dir — run a command in the directory the focused herdr pane is
+# working in.
+#
+#   herdr-in-pane-dir <command> [args...]
+#
+# For herdr popup keybindings. herdr starts those in the pane's own `cwd`, which
+# can stay at $HOME while the program in the foreground is inside a project.
+# `foreground_cwd` is the directory the user actually sees.
+
+set -euo pipefail
+
+if (($# == 0)); then
+    echo "usage: herdr-in-pane-dir <command> [args...]" >&2
+    exit 2
+fi
+
+# Popups get HERDR_ACTIVE_PANE_ID (the pane underneath), not HERDR_PANE_ID.
+pane="${HERDR_ACTIVE_PANE_ID:?run this from a herdr popup keybinding}"
+dir=$(herdr pane get "$pane" | jq -r '.result.pane | .foreground_cwd // .cwd // empty')
+
+cd "${dir:?herdr reported no directory for pane $pane}"
+exec "$@"
