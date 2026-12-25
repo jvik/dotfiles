@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# waybar only reads its config at startup, so restart it when a file it keeps
+# loaded has changed. media.sh is listed because it runs for as long as the bar
+# does; the other scripts under waybar/scripts/ are run fresh on each use.
+# waybar/config: {{ include "private_dot_config/waybar/config.tmpl" | sha256sum }}
+# waybar/style.css: {{ include "private_dot_config/waybar/style.css" | sha256sum }}
+# waybar/style-light.css: {{ include "private_dot_config/waybar/style-light.css" | sha256sum }}
+# waybar/scripts/media.sh: {{ include "private_dot_config/waybar/scripts/executable_media.sh" | sha256sum }}
+
+# try-restart leaves waybar alone when it isn't running, e.g. outside sway.
+if command -v systemctl &>/dev/null; then
+    systemctl --user try-restart waybar.service
+fi
