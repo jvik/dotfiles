@@ -366,13 +366,14 @@ so its `unshare` does not shadow `/usr/bin/unshare` on PATH.
 
 ### herdr
 
-[herdr](https://herdr.dev) (`private_dot_config/herdr/config.toml`) is the agent multiplexer. Prefix
-is `ctrl+a` as in tmux; `prefix+a` / `prefix+shift+a` open sandboxed Claude / Copilot in a new
-pane, `prefix+alt+g` opens lazygit. Start it with `hr` instead of `herdr`: herdr keeps a background
-server, so plain `herdr` only reattaches to old workspaces (often `~`, which cplt would then give
-the agent as its project); `hr` first adds a workspace for the current directory. cplt blocks
-unix sockets, so an agent cannot reach herdr's socket and drive other panes. Session restore is off
-and `herdr integration install` should not be run: both would relaunch agents outside cplt.
+[herdr](https://herdr.dev) (`private_dot_config/herdr/config.toml`) is the agent multiplexer,
+installed by the packages role via Homebrew. Prefix is `ctrl+a` as in tmux; `prefix+a` /
+`prefix+shift+a` open sandboxed Claude / Copilot in a new pane, `prefix+alt+g` opens lazygit.
+Start it with `hr` instead of `herdr`: herdr keeps a background server, so plain `herdr`
+only reattaches to old workspaces (often `~`, which cplt would then give the agent as its project);
+`hr` first adds a workspace for the current directory. cplt blocks unix sockets, so an agent
+cannot reach herdr's socket and drive other panes. Session restore is off and
+`herdr integration install` should not be run: both would relaunch agents outside cplt.
 
 `new-worktree <branch>` (`prefix+w` inside herdr) creates a git worktree as its own workspace
 (`herdr worktree create`, new branches based on a fetched `origin/main`, or `--from <ref>`) and runs

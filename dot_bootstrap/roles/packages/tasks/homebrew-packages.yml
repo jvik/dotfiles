@@ -22,6 +22,7 @@
       - helm
       - sesh
       - lazygit
+      - herdr
       - ranger
       - ipython
       # Required for the latest LazyVim
