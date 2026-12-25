@@ -346,8 +346,9 @@ Invoking an agent directly still bypasses cplt.
 
 cplt blocks the ssh-agent socket, so agents commit unsigned. After review, sign their commits
 outside the sandbox with `sign-branch [base]` (fish function; base defaults to `origin/HEAD`,
-else `main`). It lists the commits since the fork point, asks for confirmation, and re-signs only
-those, so the branch keeps its base.
+else `main`). It starts at the first unsigned commit since the fork point, lists what it will
+re-sign and asks for confirmation, so the branch keeps its base. It refuses more than 20 commits
+unless given `--max N`.
 
 Claude can drive a browser in every project through a user-scoped `playwright` MCP server,
 which the `dev_tools` role installs (`@playwright/mcp` in the Homebrew prefix, Chromium in
