@@ -1,0 +1,380 @@
+#!/usr/bin/python3
+"""Enroll this machine or a phone as a WireGuard peer on the home MikroTik.
+
+Only peers created by this script (comment "wg-peer:NAME") are ever changed.
+"""
+# Uses the system Python and only the standard library, so it works on a fresh
+# machine and is unaffected by virtual environments and mise/uv shims.
+
+import argparse
+import ipaddress
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+CONNECTION = "wg-home"  # also the interface name, so at most 15 characters
+COMMENT_PREFIX = "wg-peer:"
+SUCCESS_MARKER = "wg-peer-ok"
+
+SETTINGS_HELP = """\
+settings, from the environment (set them in ~/.config/fish/local.fish):
+  WG_LAN        home networks to reach, e.g. 192.168.88.0/24 (required without --full)
+  WG_ENDPOINT   public host[:port] (default: the router's /ip/cloud DNS name)
+  WG_DNS        DNS server to use over the tunnel (default: none)
+  WG_ROUTER     ssh destination of the router (default: hex)
+  WG_INTERFACE  WireGuard interface on the router (default: the only one)
+"""
+
+# Everything is fetched in one ssh call, since the Bitwarden agent may ask for
+# approval on each one. Free-text comments go last so they cannot shift fields.
+STATE_QUERY = "; ".join(
+    [
+        ":foreach i in=[/interface/wireguard/find] do={:put ("
+        '"interface|" . [/interface/wireguard/get $i name]'
+        ' . "|" . [/interface/wireguard/get $i listen-port]'
+        ' . "|" . [/interface/wireguard/get $i public-key])}',
+        ":foreach a in=[/ip/address/find] do={:put ("
+        '"address|" . [/ip/address/get $a interface]'
+        ' . "|" . [/ip/address/get $a address])}',
+        ":foreach p in=[/interface/wireguard/peers/find] do={:put ("
+        '"peer|" . [/interface/wireguard/peers/get $p interface]'
+        ' . "|" . [:tostr [/interface/wireguard/peers/get $p allowed-address]]'
+        ' . "|" . [/interface/wireguard/peers/get $p last-handshake]'
+        ' . "|" . [/interface/wireguard/peers/get $p comment])}',
+        ':put ("cloud|" . [/ip/cloud/get dns-name])',
+    ]
+)
+
+
+class WgPeerError(Exception):
+    """A problem to report to the user without a traceback."""
+
+
+@dataclass
+class Peer:
+    comment: str
+    allowed: str
+    last_handshake: str
+
+    @property
+    def networks(self):
+        entries = re.split(r"[;,\s]+", self.allowed)
+        return [ipaddress.ip_network(entry, strict=False) for entry in entries if entry]
+
+
+@dataclass
+class RouterState:
+    interface: str
+    listen_port: str
+    public_key: str
+    address: ipaddress.IPv4Interface | None
+    cloud_name: str
+    peers: list[Peer]
+
+    def find_peer(self, name):
+        comment = COMMENT_PREFIX + name
+        return next((peer for peer in self.peers if peer.comment == comment), None)
+
+    def next_free_address(self):
+        subnet = self.address.network
+        # Networks reaching outside the tunnel subnet are routed sites, not clients.
+        used = [
+            network
+            for peer in self.peers
+            for network in peer.networks
+            if network.version == 4 and network.subnet_of(subnet)
+        ]
+        for host in subnet.hosts():
+            if host != self.address.ip and not any(host in network for network in used):
+                return host
+        raise WgPeerError(f"no free addresses left in {subnet}")
+
+
+def require_commands(*commands):
+    for command in commands:
+        if shutil.which(command) is None:
+            raise WgPeerError(f"{command} is not installed")
+
+
+def peer_name(value):
+    # The name is embedded in a RouterOS command, so keep it free of quoting.
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value):
+        raise WgPeerError(f"invalid name '{value}': use letters, digits, '.', '_' and '-'")
+    return value
+
+
+def run_on_router(command):
+    """Run a RouterOS command and return its output lines.
+
+    RouterOS does not reliably report script errors through ssh's exit status,
+    so every command ends by printing a marker that is only reached on success.
+    """
+    router = os.environ.get("WG_ROUTER") or "hex"
+    result = subprocess.run(
+        ["ssh", "-n", router, f'{command}; :put "{SUCCESS_MARKER}"'],
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
+        errors="replace",  # comments made in WinBox may not be UTF-8
+        check=False,
+    )
+    if result.returncode != 0:
+        raise WgPeerError(f"ssh to '{router}' failed: {result.stdout.strip()}")
+    lines = result.stdout.splitlines()
+    if SUCCESS_MARKER not in lines:
+        raise WgPeerError(f"the router rejected the command: {result.stdout.strip()}")
+    return lines
+
+
+def load_router_state():
+    interfaces = {}
+    addresses = {}
+    peers = {}
+    cloud_name = ""
+    for line in run_on_router(STATE_QUERY):
+        kind, _, rest = line.partition("|")
+        if kind == "interface":
+            name, port, public_key = rest.split("|")
+            interfaces[name] = (port, public_key)
+        elif kind == "address":
+            interface, address = rest.split("|")
+            addresses.setdefault(interface, ipaddress.IPv4Interface(address))
+        elif kind == "peer":
+            interface, allowed, handshake, comment = rest.split("|", 3)
+            peers.setdefault(interface, []).append(Peer(comment, allowed, handshake))
+        elif kind == "cloud":
+            cloud_name = rest
+
+    selected = os.environ.get("WG_INTERFACE")
+    if not selected:
+        if len(interfaces) != 1:
+            names = ", ".join(interfaces) or "none"
+            raise WgPeerError(f"expected one WireGuard interface, found: {names}; set WG_INTERFACE")
+        selected = next(iter(interfaces))
+    if selected not in interfaces:
+        raise WgPeerError(f"no WireGuard interface '{selected}' on the router")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", selected):
+        raise WgPeerError(f"unsupported interface name '{selected}'")
+
+    port, public_key = interfaces[selected]
+    return RouterState(
+        interface=selected,
+        listen_port=port,
+        public_key=public_key,
+        address=addresses.get(selected),
+        cloud_name=cloud_name,
+        peers=peers.get(selected, []),
+    )
+
+
+def peer_selector(state, name):
+    return f'[find where interface="{state.interface}" and comment="{COMMENT_PREFIX}{name}"]'
+
+
+def generate_keys():
+    private_key = subprocess.run(
+        ["wg", "genkey"], stdout=subprocess.PIPE, text=True, check=True
+    ).stdout.strip()
+    public_key = subprocess.run(
+        ["wg", "pubkey"], input=private_key, stdout=subprocess.PIPE, text=True, check=True
+    ).stdout.strip()
+    return private_key, public_key
+
+
+def register_peer(state, name, public_key, replace):
+    """Create the peer, or give an existing one a new key. Returns its address."""
+    existing = state.find_peer(name)
+    if existing is None:
+        address = state.next_free_address()
+        run_on_router(
+            f'/interface/wireguard/peers/add interface="{state.interface}"'
+            f' public-key="{public_key}" allowed-address={address}/32'
+            f' comment="{COMMENT_PREFIX}{name}"'
+        )
+        return address
+
+    if not existing.networks:
+        raise WgPeerError(f"peer '{name}' has no address on the router")
+    address = existing.networks[0].network_address
+    if not replace:
+        raise WgPeerError(
+            f"peer '{name}' already exists ({address});"
+            " use --replace for a new key, or pick another name"
+        )
+    run_on_router(
+        f"/interface/wireguard/peers/set {peer_selector(state, name)}"
+        f' public-key="{public_key}"'
+    )
+    return address
+
+
+def render_config(state, private_key, address, endpoint, allowed_ips):
+    dns = os.environ.get("WG_DNS")
+    dns_line = f"DNS = {dns}\n" if dns else ""
+    return f"""\
+[Interface]
+PrivateKey = {private_key}
+Address = {address}/32
+{dns_line}
+[Peer]
+PublicKey = {state.public_key}
+Endpoint = {endpoint}
+AllowedIPs = {allowed_ips}
+PersistentKeepalive = 25
+"""
+
+
+def local_connection_exists(*, active=False):
+    command = ["nmcli", "-t", "-f", "NAME", "connection", "show"]
+    if active:
+        command.append("--active")
+    result = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=True)
+    return CONNECTION in result.stdout.splitlines()
+
+
+def check_local_connection(replace):
+    if local_connection_exists(active=True):
+        raise WgPeerError(f"disconnect first: nmcli connection down {CONNECTION}")
+    if not replace and local_connection_exists():
+        raise WgPeerError(f"this machine already has '{CONNECTION}'; use --replace for a new key")
+
+
+def import_connection(config):
+    def nmcli(*args):
+        subprocess.run(["nmcli", "connection", *args], stdout=subprocess.DEVNULL, check=True)
+
+    # nmcli only imports from a file, and names the connection after it, so use
+    # a private directory in the RAM-backed runtime dir.
+    with tempfile.TemporaryDirectory(
+        prefix="wg-peer.", dir=os.environ["XDG_RUNTIME_DIR"]
+    ) as directory:
+        config_file = Path(directory) / f"{CONNECTION}.conf"
+        config_file.write_text(config)
+        if local_connection_exists():
+            nmcli("delete", CONNECTION)
+        nmcli("import", "type", "wireguard", "file", str(config_file))
+    nmcli("modify", CONNECTION, "connection.autoconnect", "no")
+    # Importing activates the profile straight away; leave that to the user.
+    subprocess.run(
+        ["nmcli", "connection", "down", CONNECTION],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def add_peer(args):
+    if args.qr and not args.name:
+        raise WgPeerError("--qr needs a name for the device")
+    name = peer_name(args.name or socket.gethostname().split(".")[0])
+    lan = os.environ.get("WG_LAN")
+    if not args.full and not lan:
+        raise WgPeerError(
+            "set WG_LAN to your home network (e.g. 192.168.88.0/24), or use --full"
+        )
+
+    require_commands("ssh", "wg", "qrencode" if args.qr else "nmcli")
+    if not args.qr:
+        if not os.environ.get("XDG_RUNTIME_DIR"):
+            raise WgPeerError("XDG_RUNTIME_DIR is not set")
+        check_local_connection(args.replace)
+
+    state = load_router_state()
+    if state.address is None:
+        raise WgPeerError(f"interface '{state.interface}' has no IP address on the router")
+    endpoint = os.environ.get("WG_ENDPOINT") or state.cloud_name
+    if not endpoint:
+        raise WgPeerError("set WG_ENDPOINT, or enable /ip/cloud DDNS on the router")
+    if ":" not in endpoint:
+        endpoint = f"{endpoint}:{state.listen_port}"
+    allowed_ips = "0.0.0.0/0" if args.full else f"{lan}, {state.address.network}"
+
+    private_key, public_key = generate_keys()
+    address = register_peer(state, name, public_key, args.replace)
+    print(f"Registered '{name}' as {address} on {state.interface}, endpoint {endpoint}", flush=True)
+
+    config = render_config(state, private_key, address, endpoint, allowed_ips)
+    if args.qr:
+        subprocess.run(["qrencode", "-t", "ansiutf8"], input=config, text=True, check=True)
+        print("The QR code contains the private key: clear the terminal once it is scanned.")
+        return
+    try:
+        import_connection(config)
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise WgPeerError(
+            f"the peer is on the router, but the import failed ({error}); retry with --replace"
+        ) from error
+    print(f"Connect with: nmcli connection up {CONNECTION}")
+
+
+def list_peers(_args):
+    require_commands("ssh")
+    state = load_router_state()
+    row = "{:<28} {:<24} {}"
+    print(row.format("NAME", "ADDRESS", "LAST HANDSHAKE"))
+    for peer in state.peers:
+        print(
+            row.format(peer.comment or "(no comment)", peer.allowed, peer.last_handshake or "never")
+        )
+
+
+def remove_peer(args):
+    name = peer_name(args.name.removeprefix(COMMENT_PREFIX))
+    require_commands("ssh")
+    state = load_router_state()
+    if state.find_peer(name) is None:
+        raise WgPeerError(f"no peer '{name}' created by wg-peer")
+    run_on_router(f"/interface/wireguard/peers/remove {peer_selector(state, name)}")
+    print(f"Removed '{name}' from the router")
+    print(f"If that was this machine, also run: nmcli connection delete {CONNECTION}")
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        prog="wg-peer",
+        description=__doc__,
+        epilog=SETTINGS_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    commands = parser.add_subparsers(required=True, metavar="COMMAND")
+
+    add = commands.add_parser("add", help="register a peer and set up its connection")
+    add.add_argument("name", nargs="?", help="default: this machine's hostname")
+    add.add_argument(
+        "--qr", action="store_true", help="show a QR code instead of importing the config here"
+    )
+    add.add_argument(
+        "--full", action="store_true", help="send all IPv4 traffic through the tunnel"
+    )
+    add.add_argument(
+        "--replace",
+        action="store_true",
+        help="issue a new key for an existing peer, keeping its address",
+    )
+    add.set_defaults(run=add_peer)
+
+    show = commands.add_parser("list", help="list the peers on the router")
+    show.set_defaults(run=list_peers)
+
+    remove = commands.add_parser("remove", help="remove a peer from the router")
+    remove.add_argument("name")
+    remove.set_defaults(run=remove_peer)
+    return parser.parse_args()
+
+
+def main():
+    os.umask(0o077)
+    args = parse_args()
+    try:
+        args.run(args)
+    except (WgPeerError, subprocess.CalledProcessError) as error:
+        sys.exit(f"wg-peer: {error}")
+
+
+if __name__ == "__main__":
+    main()

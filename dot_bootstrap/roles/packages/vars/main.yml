@@ -20,3 +20,5 @@ packages_native:
   - fastfetch
   - bubblewrap
   - v4l-utils
+  - wireguard-tools # wg genkey, used by wg-peer
+  - qrencode # wg-peer --qr
